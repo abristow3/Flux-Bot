@@ -95,7 +95,7 @@ class HiscoresCog(commands.Cog):
 
         view = discord.ui.LayoutView(timeout=None)
         view.add_item(discord.ui.Container(
-            text, page_row, discord.ui.Separator(), *category_rows, accent_color=discord.Color.gold()
+            text, page_row, discord.ui.Separator(spacing=discord.SeparatorSpacing.large), *category_rows, accent_color=discord.Color.gold()
         ))
         view.stop()
         return view
