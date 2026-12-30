@@ -64,7 +64,7 @@ DISPLAY_NAMES = {
     "overall": "Total XP",
     "ehp": "EHP",
     "ehb": "EHB",
-    "collections_logged": "Collection Log Slots",
+    "collections_logged": "Collection Logs",
     "total_boss_kills": "Total Boss Kills",
     "total_raids": "Total Raids",
     "total_clues": "Total Clues",
