@@ -69,7 +69,7 @@ class HiscoresCog(commands.Cog):
             f"### {hiscores['group_name']} Clan Hiscores: {page}\n"
             f"**{category}**\n"
             f"```\n{pages[page][category]}\n```\n"
-            f"-# {hiscores['member_count']} members | Wise Old Man | Updated <t:{hiscores['updated_at']}:R>"
+            f"-# {hiscores['member_count']} members | Wise Old Man | Updates every 12 hours | Last Updated <t:{hiscores['updated_at']}:R>"
         )
 
         page_row = discord.ui.ActionRow()
@@ -144,7 +144,7 @@ class HiscoresCog(commands.Cog):
         self.state["hiscores"] = await get_clan_hiscores(self.session, self.wom_group_id, self.dates_path)
         self._save_state()
 
-    @tasks.loop(hours=24)
+    @tasks.loop(hours=12)
     async def start_hiscores_refresh(self) -> None:
         try:
             await self._refresh()
