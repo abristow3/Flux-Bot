@@ -43,6 +43,7 @@ RAIDS = {
     "chambers_of_xeric", "chambers_of_xeric_challenge_mode",
     "theatre_of_blood", "theatre_of_blood_hard_mode",
     "tombs_of_amascut", "tombs_of_amascut_expert",
+    "the_fractured_archive",
 }
 
 # WOM files these under "bosses", but they are really skilling content
