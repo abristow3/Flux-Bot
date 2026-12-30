@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
 from pathlib import Path
 
 import aiohttp
@@ -15,10 +14,13 @@ logger = logging.getLogger(__name__)
 DEFAULT_PAGE = "Overall"
 DEFAULT_CATEGORY = "Summary"
 
+# Goes up when the message can't just be edited into its new look and has to be reposted
+MESSAGE_FORMAT = 2
+
 
 class HiscoresCog(commands.Cog):
     """
-    Keeps one public hiscores message up to date. Using its buttons or dropdown opens a private
+    Keeps one public hiscores message up to date. Using its buttons opens a private
     copy that only that person sees, so nobody changes the page for everyone else.
     """
 
@@ -28,7 +30,7 @@ class HiscoresCog(commands.Cog):
         self.hiscores_channel_id = 1386683231289479241
         self.storage_path = Path("data/clan_hiscores.json")
         self.dates_path = Path("data/200m_dates.json")
-        # {"channel_id", "message_id", "hiscores"}, where the ids are of the message last posted
+        # {"channel_id", "message_id", "message_format", "hiscores"}, where the ids are of the message last posted
         self.state: dict = {}
         self.session: aiohttp.ClientSession | None = None
 
@@ -53,36 +55,47 @@ class HiscoresCog(commands.Cog):
         save_json(self.storage_path, self.state)
 
     # ---------- MESSAGE ----------
-    def _build_embed(self, page: str, category: str) -> discord.Embed:
-        hiscores = self.state["hiscores"]
-        table = hiscores["pages"][page][category]
-        embed = discord.Embed(
-            title=f"{hiscores['group_name']} Clan Hiscores: {page}",
-            description=f"**{category}**\n```\n{table}\n```",
-            color=discord.Color.gold(),
-            timestamp=datetime.fromtimestamp(hiscores["updated_at"], tz=timezone.utc),
-        )
-        embed.set_footer(text=f"{hiscores['member_count']} members | Updated daily from Wise Old Man")
-        return embed
-
-    def _build_view(self, page: str, category: str) -> discord.ui.View:
+    def _build_view(self, page: str, category: str) -> discord.ui.LayoutView:
         """
+        The whole message: table, page buttons, divider, category buttons.
+
         Each custom_id says what to show next, and on_interaction reads it. The view is stopped
         so discord.py doesn't track it, which means clicks never time out or break on a restart.
         """
-        pages = self.state["hiscores"]["pages"]
-        view = discord.ui.View(timeout=None)
+        hiscores = self.state["hiscores"]
+        pages = hiscores["pages"]
 
+        text = discord.ui.TextDisplay(
+            f"### {hiscores['group_name']} Clan Hiscores: {page}\n"
+            f"**{category}**\n"
+            f"```\n{pages[page][category]}\n```\n"
+            f"-# {hiscores['member_count']} members | Wise Old Man | Updated <t:{hiscores['updated_at']}:R>"
+        )
+
+        page_row = discord.ui.ActionRow()
         for name in pages:
-            view.add_item(discord.ui.Button(
+            page_row.add_item(discord.ui.Button(
                 label=name,
                 style=discord.ButtonStyle.primary if name == page else discord.ButtonStyle.secondary,
                 custom_id=f"hiscores:page:{name}:{category}",
             ))
 
-        view.add_item(discord.ui.Select(
-            custom_id=f"hiscores:category:{page}",
-            options=[discord.SelectOption(label=name, default=name == category) for name in pages[page]],
+        # Three categories to a row
+        categories = list(pages[page])
+        category_rows = []
+        for start in range(0, len(categories), 3):
+            row = discord.ui.ActionRow()
+            for name in categories[start:start + 3]:
+                row.add_item(discord.ui.Button(
+                    label=name,
+                    style=discord.ButtonStyle.success if name == category else discord.ButtonStyle.secondary,
+                    custom_id=f"hiscores:category:{page}:{name}",
+                ))
+            category_rows.append(row)
+
+        view = discord.ui.LayoutView(timeout=None)
+        view.add_item(discord.ui.Container(
+            text, page_row, discord.ui.Separator(), *category_rows, accent_color=discord.Color.gold()
         ))
         view.stop()
         return view
@@ -95,25 +108,26 @@ class HiscoresCog(commands.Cog):
 
         channel = self.bot.get_channel(self.hiscores_channel_id) or \
                   await self.bot.fetch_channel(self.hiscores_channel_id)
-        embed = self._build_embed(DEFAULT_PAGE, DEFAULT_CATEGORY)
         view = self._build_view(DEFAULT_PAGE, DEFAULT_CATEGORY)
 
         old_channel_id, old_message_id = self.state.get("channel_id"), self.state.get("message_id")
-        same_channel = old_channel_id == self.hiscores_channel_id
+        editable = (old_channel_id == self.hiscores_channel_id
+                    and self.state.get("message_format") == MESSAGE_FORMAT)
 
-        if same_channel and old_message_id:
+        if editable and old_message_id:
             try:
-                await channel.get_partial_message(old_message_id).edit(embed=embed, view=view)
+                await channel.get_partial_message(old_message_id).edit(view=view)
                 return
             except discord.NotFound:
                 logger.info("[Hiscores Cog] Hiscores message was deleted, posting a new one.")
 
-        message = await channel.send(embed=embed, view=view)
+        message = await channel.send(view=view)
         self.state["channel_id"] = self.hiscores_channel_id
         self.state["message_id"] = message.id
+        self.state["message_format"] = MESSAGE_FORMAT
         self._save_state()
 
-        if not same_channel:
+        if not editable:
             await self._delete_old_message(old_channel_id, old_message_id)
 
     async def _delete_old_message(self, channel_id: int | None, message_id: int | None) -> None:
@@ -143,7 +157,7 @@ class HiscoresCog(commands.Cog):
     async def before_hiscores_refresh(self):
         await self.bot.wait_until_ready()
 
-    # ---------- BUTTONS AND DROPDOWN ----------
+    # ---------- BUTTONS ----------
     @commands.Cog.listener()
     async def on_interaction(self, interaction: discord.Interaction) -> None:
         if interaction.type is not discord.InteractionType.component:
@@ -154,17 +168,15 @@ class HiscoresCog(commands.Cog):
             return
 
         try:
-            if parts[1] == "page":
-                page, category = parts[2], parts[3]
-            else:
-                page, category = parts[2], interaction.data["values"][0]
-
-            embed, view = self._build_embed(page, category), self._build_view(page, category)
+            page, category = parts[2], parts[3]
+            view = self._build_view(page, category)
         except (KeyError, IndexError):
             await interaction.response.send_message("Those hiscores aren't available right now.", ephemeral=True)
             return
 
-        if interaction.message.flags.ephemeral:
-            await interaction.response.edit_message(embed=embed, view=view)
+        # Private copies in the old message format can't be edited into this one
+        flags = interaction.message.flags
+        if flags.ephemeral and flags.components_v2:
+            await interaction.response.edit_message(view=view)
         else:
-            await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
+            await interaction.response.send_message(view=view, ephemeral=True)
