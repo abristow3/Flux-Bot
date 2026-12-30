@@ -23,8 +23,8 @@ BASE_URL = "https://api.wiseoldman.net/v2"
 MAX_ATTEMPTS = 3
 MAX_RETRY_WAIT = 90  # seconds; give up rather than wait longer than this
 
-# Keeps the longest table (PvM) inside Discord's embed limit even if several players tie
-MAX_PLAYER_WIDTH = 26
+# Keeps the longest table (PvM) inside Discord's 4,000 character limit even if several players tie
+MAX_PLAYER_WIDTH = 22
 
 MAX_SKILL_XP = 200_000_000
 
