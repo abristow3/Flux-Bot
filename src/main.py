@@ -11,6 +11,8 @@ from src.commands.bingo_commands import register_bingo_commands
 from src.services.discord.DiscordUtils import DiscordUtils
 from src.cogs.MessageJanitorCog import MessageJanitorCog
 from src.cogs.SotwCog import SotwCog
+from src.cogs.HiscoresCog import HiscoresCog
+
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -50,6 +52,10 @@ class BotClient(commands.Bot):
         # add sotw cog
         await self.add_cog(SotwCog(self))
         logger.info("[BotClient] SotwCog loaded")
+
+        # add hiscores cog
+        await self.add_cog(HiscoresCog(self))
+        logger.info("[BotClient] HiscoresCog loaded")
 
         await self.sync_commands(test=True)
         await self.list_commands()
