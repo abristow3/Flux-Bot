@@ -27,7 +27,7 @@ class HiscoresCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.wom_group_id = 141
-        self.hiscores_channel_id = 414729688569741323
+        self.hiscores_channel_id = 1588181506726043872
         self.storage_path = Path("data/clan_hiscores.json")
         self.dates_path = Path("data/200m_dates.json")
         # {"channel_id", "message_id", "message_format", "hiscores"}, where the ids are of the message last posted
